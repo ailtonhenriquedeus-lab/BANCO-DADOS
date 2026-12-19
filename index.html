@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestão de Atividades | Empresa</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#14243a;--blue:#2463eb;--bg:#f3f6fb;--ink:#1c2938;--muted:#718096;--line:#e4eaf2;--green:#15966a;--red:#d94b55}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,Arial,sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:11px 15px;background:var(--blue);color:white;font-weight:650}
+button.secondary{background:#e9efff;color:#244caa}button.danger{background:#fff0f0;color:#b52e39}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);outline-color:#9ab6ff}
+label{display:block;font-size:12px;font-weight:700;color:#59677a;margin-bottom:6px}textarea{min-height:76px;resize:vertical}
+.top{background:var(--navy);color:#fff;padding:15px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:800;font-size:18px}.brand small{display:block;font-size:11px;font-weight:500;color:#b9c7d9}
+.wrap{max-width:1400px;margin:auto;padding:22px}.hidden{display:none!important}
+.auth{max-width:440px;margin:7vh auto;background:#fff;padding:28px;border-radius:16px;box-shadow:0 12px 40px #1d35571a}
+.auth h1{margin:0 0 5px;font-size:25px}.muted{color:var(--muted)}.field{margin:12px 0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tab{background:#e8edf5;color:#41516a}.tab.active{background:var(--navy);color:white}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(140px,1fr));gap:13px;margin:18px 0}
+.card,.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 3px 12px #1b355708}
+.kpi .num{font-size:27px;font-weight:800;margin-top:6px}.kpi .cap{font-size:12px;color:var(--muted);font-weight:650}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.panel h2{font-size:17px;margin:0 0 14px}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:850px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}th{color:#66758a;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.pill{display:inline-block;padding:4px 8px;border-radius:99px;font-size:11px;font-weight:750;background:#edf1f7;color:#536174}.p-Concluída{background:#e4f7ef;color:#08784e}.p-Atrasada{background:#ffebed;color:#b52e39}.p-Andamento{background:#e8f0ff;color:#2456ba}.p-Pendente{background:#fff4dd;color:#9b6900}
+.chartrow{display:flex;align-items:center;gap:9px;margin:10px 0;font-size:12px}.bar{height:9px;border-radius:8px;background:#e9eef5;flex:1;overflow:hidden}.bar span{display:block;height:100%;background:#3974e8;border-radius:8px}
+.notice{padding:11px 13px;background:#eef4ff;border-radius:9px;color:#34528c;font-size:13px;margin:12px 0}
+#msg{margin:12px 0;color:var(--red);font-size:13px}.small{font-size:12px}.right{margin-left:auto}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+@media(max-width:560px){.wrap{padding:13px}.top{padding:13px}.formgrid{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}.auth{margin:4vh 12px;padding:22px}.top .actions button{padding:8px;font-size:12px}}
+</style></head>
+<body>
+<header class="top"><div class="brand">◆ GESTÃO DE ATIVIDADES<small id="companyLabel">Painel empresarial</small></div><div class="actions"><span id="userLabel" class="small"></span><button id="logout" class="secondary hidden">Sair</button></div></header>
+<main class="wrap">
+<section id="authBox" class="auth">
+<h1>Acessar sistema</h1><p class="muted">Entre ou crie seu acesso para começar.</p>
+<div class="field"><label>E-MAIL</label><input id="email" type="email" placeholder="voce@empresa.com"></div>
+<div class="field"><label>SENHA</label><input id="password" type="password" placeholder="Mínimo de 6 caracteres"></div>
+<div class="actions"><button id="loginBtn">Entrar</button><button id="signupBtn" class="secondary">Criar conta</button></div><div id="authMsg"></div>
+</section>
+<section id="setupBox" class="panel hidden" style="max-width:600px;margin:5vh auto">
+<h2>Configurar empresa</h2><p class="muted">Este primeiro acesso ainda não está vinculado a uma empresa.</p>
+<div class="field"><label>NOME DA EMPRESA</label><input id="orgName" placeholder="Nome da empresa"></div>
+<button id="createOrg">Criar empresa e iniciar</button><div id="setupMsg"></div>
+</section>
+<section id="appBox" class="hidden">
+<div class="actions"><div><h1 style="margin:0;font-size:24px">Painel de atividades</h1><span class="muted small">Acompanhamento operacional em tempo real</span></div><button class="right" id="newActivity">+ Nova atividade</button></div>
+<nav class="tabs">
+<button class="tab active" data-tab="dashboard">Dashboard</button><button class="tab" data-tab="activities">Atividades</button><button class="tab" data-tab="registers">Cadastros</button><button class="tab" data-tab="reports">Relatórios</button>
+</nav>
+<section id="dashboard" class="tabpane">
+<div class="cards">
+<div class="card kpi"><div class="cap">TOTAL DE ATIVIDADES</div><div class="num" id="kTotal">0</div></div>
+<div class="card kpi"><div class="cap">CONCLUÍDAS</div><div class="num" id="kDone">0</div></div>
+<div class="card kpi"><div class="cap">EM ANDAMENTO</div><div class="num" id="kDoing">0</div></div>
+<div class="card kpi"><div class="cap">PENDENTES</div><div class="num" id="kPending">0</div></div>
+<div class="card kpi"><div class="cap">HORAS REGISTRADAS</div><div class="num" id="kHours">0h</div></div>
+</div>
+<div class="grid2"><div class="panel"><h2>Atividades por status</h2><div id="statusChart"></div></div><div class="panel"><h2>Atividades por setor</h2><div id="sectorChart"></div></div></div>
+</section>
+<section id="activities" class="tabpane hidden">
+<div class="panel"><h2>Pesquisar atividades</h2><div class="formgrid">
+<div><label>DATA INICIAL</label><input id="fStart" type="date"></div><div><label>DATA FINAL</label><input id="fEnd" type="date"></div><div><label>SETOR</label><select id="fDept"><option value="">Todos</option></select></div>
+<div><label>RESPONSÁVEL</label><input id="fPerson" placeholder="Nome"></div><div><label>STATUS</label><select id="fStatus"><option value="">Todos</option><option>Pendente</option><option>Andamento</option><option>Concluída</option><option>Atrasada</option></select></div>
+<div class="actions" style="align-items:end"><button id="filterBtn">Filtrar</button><button id="clearFilter" class="secondary">Limpar</button></div>
+</div></div>
+<div class="panel" style="margin-top:14px"><div class="actions"><h2>Lista de atividades</h2><button id="csvBtn" class="secondary right">Exportar CSV</button></div><div class="tablewrap"><table><thead><tr><th>Data</th><th>Atividade</th><th>Setor</th><th>Responsável</th><th>Líder</th><th>Início</th><th>Fim</th><th>Status</th><th>Ações</th></tr></thead><tbody id="activityRows"></tbody></table></div></div>
+</section>
+<section id="registers" class="tabpane hidden">
+<div class="grid2">
+<div class="panel"><h2>Cadastro de setores</h2><div class="field"><label>NOME DO SETOR</label><input id="deptName" placeholder="Ex.: Produção"></div><button id="addDept">Adicionar setor</button><div id="deptList" style="margin-top:14px"></div></div>
+<div class="panel"><h2>Cadastro de responsáveis e líderes</h2><p class="muted small">Cadastre nomes para padronizar os lançamentos.</p><div class="field"><label>NOME DO COLABORADOR</label><input id="employeeName" placeholder="Nome completo"></div><div class="field"><label>FUNÇÃO</label><select id="employeeRole"><option>Responsável</option><option>Líder</option><option>Responsável e Líder</option></select></div><button id="addEmployee">Adicionar colaborador</button><div id="employeeList" style="margin-top:14px"></div></div>
+</div></section>
+<section id="reports" class="tabpane hidden"><div class="panel"><h2>Resumo do período</h2><p class="muted">Use os filtros na aba Atividades para selecionar os registros. Exporte a lista em CSV para abrir no Excel.</p><div id="reportSummary"></div><button id="reportCsv" class="secondary">Exportar relatório CSV</button></div></section>
+</section>
+</main>
+<div id="modal" class="hidden" style="position:fixed;inset:0;background:#101c2b99;overflow:auto;padding:18px;z-index:5">
+<div class="panel" style="max-width:850px;margin:3vh auto;padding:22px"><div class="actions"><h2 id="modalTitle">Nova atividade</h2><button id="closeModal" class="secondary right">Fechar</button></div>
+<form id="activityForm"><input type="hidden" id="activityId">
+<div class="formgrid">
+<div><label>DATA *</label><input id="aDate" type="date" required></div>
+<div><label>SETOR *</label><select id="aDept" required></select></div>
+<div><label>STATUS *</label><select id="aStatus" required><option>Pendente</option><option>Andamento</option><option>Concluída</option><option>Atrasada</option></select></div>
+<div style="grid-column:span 2"><label>ATIVIDADE *</label><input id="aTitle" required maxlength="180" placeholder="Descreva a atividade"></div>
+<div><label>RESPONSÁVEL *</label><input id="aPerson" list="peopleList" required placeholder="Nome do responsável"><datalist id="peopleList"></datalist></div>
+<div><label>LÍDER</label><input id="aLeader" list="leaderList" placeholder="Nome do líder"><datalist id="leaderList"></datalist></div>
+<div><label>HORA DE INÍCIO</label><input id="aStart" type="time"></div>
+<div><label>HORA FINAL</label><input id="aEnd" type="time"></div>
+<div style="grid-column:span 3"><label>OBSERVAÇÕES</label><textarea id="aNotes" placeholder="Detalhes, impedimentos ou resultado"></textarea></div>
+</div><div class="notice">* Campos obrigatórios. O horário final não pode ser anterior ao horário inicial no mesmo dia.</div><div class="actions"><button type="submit">Salvar atividade</button><button type="button" id="deleteActivity" class="danger hidden">Excluir</button></div><div id="formMsg"></div>
+</form></div></div>
+<script>
+const SUPABASE_URL="COLE_AQUI_A_URL_DO_SEU_PROJETO";
+const SUPABASE_ANON_KEY="COLE_AQUI_A_CHAVE_ANON_PUBLIC";
+let db=null,user=null,org=null,activities=[],departments=[],employees=[],filtered=[];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function message(id,msg,error=true){$(id).textContent=msg;$(id).style.color=error?"#c23b45":"#14845e"}
+function readyConfig(){return !SUPABASE_URL.includes("COLE_AQUI")&&!SUPABASE_ANON_KEY.includes("COLE_AQUI")}
+function show(id){$(id).classList.remove("hidden")}function hide(id){$(id).classList.add("hidden")}
+async function init(){
+ if(!readyConfig()){show("authBox");message("authMsg","Configure a URL e a chave do Supabase no início do arquivo index.html.");$("loginBtn").disabled=true;$("signupBtn").disabled=true;return}
+ db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ const {data:{session}}=await db.auth.getSession();if(session)await afterLogin(session.user);
+ db.auth.onAuthStateChange(async(_e,s)=>{if(s)await afterLogin(s.user);else{user=null;hide("appBox");hide("setupBox");show("authBox")}});
+}
+async function afterLogin(u){
+ user=u;$("userLabel").textContent=u.email;show("logout");hide("authBox");
+ const {data,error}=await db.from("memberships").select("organization_id, organizations(id,name)").eq("user_id",u.id).limit(1).maybeSingle();
+ if(error){show("setupBox");message("setupMsg","Erro ao carregar empresa: "+error.message);return}
+ if(!data){show("setupBox");return}
+ org=data.organizations; if(!org){show("setupBox");return}
+ $("companyLabel").textContent=org.name;hide("setupBox");show("appBox");await loadAll();
+}
+$("loginBtn").onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});message("authMsg",error?.message||"Acesso autorizado.",!!error)};
+$("signupBtn").onclick=async()=>{const {error}=await db.auth.signUp({email:$("email").value,password:$("password").value});message("authMsg",error?.message||"Conta criada. Se a confirmação de e-mail estiver ativa, confirme seu endereço e depois entre.",!!error)};
+$("logout").onclick=()=>db.auth.signOut();
+$("createOrg").onclick=async()=>{
+ const name=$("orgName").value.trim();if(!name)return message("setupMsg","Informe o nome da empresa.");
+ const {data:o,error:e}=await db.from("organizations").insert({name,owner_id:user.id}).select().single();if(e)return message("setupMsg",e.message);
+ const {error:m}=await db.from("memberships").insert({organization_id:o.id,user_id:user.id,role:"admin"});if(m)return message("setupMsg",m.message);
+ org=o;$("companyLabel").textContent=o.name;hide("setupBox");show("appBox");await loadAll();
+};
+async function loadAll(){
+ const [d,e,a]=await Promise.all([
+ db.from("departments").select("*").eq("organization_id",org.id).order("name"),
+ db.from("employees").select("*").eq("organization_id",org.id).order("name"),
+ db.from("activities").select("*").eq("organization_id",org.id).order("activity_date",{ascending:false})
+ ]);
+ if(d.error||e.error||a.error){alert("Erro ao carregar dados. Verifique se executou o arquivo schema.sql no Supabase.\n"+(d.error||e.error||a.error).message);return}
+ departments=d.data;employees=e.data;activities=a.data;renderAll();
+}
+function renderAll(){renderOptions();renderDashboard();renderRows(activities);renderRegisters();$("reportSummary").innerHTML=`<p><b>${activities.length}</b> atividades cadastradas · <b>${activities.filter(x=>x.status==="Concluída").length}</b> concluídas · <b>${activities.filter(x=>x.status==="Atrasada").length}</b> atrasadas.</p>`}
+function renderOptions(){
+ const opts=departments.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+ $("aDept").innerHTML='<option value="">Selecione</option>'+opts;$("fDept").innerHTML='<option value="">Todos</option>'+opts;
+ $("peopleList").innerHTML=employees.filter(x=>x.role!=="Líder").map(x=>`<option value="${esc(x.name)}">`).join("");
+ $("leaderList").innerHTML=employees.filter(x=>x.role!=="Responsável").map(x=>`<option value="${esc(x.name)}">`).join("");
+}
+function renderDashboard(){
+ const n=s=>activities.filter(a=>a.status===s).length;
+ $("kTotal").textContent=activities.length;$("kDone").textContent=n("Concluída");$("kDoing").textContent=n("Andamento");$("kPending").textContent=n("Pendente")+n("Atrasada");
+ let minutes=0;activities.forEach(a=>{if(a.start_time&&a.end_time){let [h,m]=a.start_time.split(":").map(Number),[h2,m2]=a.end_time.split(":").map(Number);let x=h2*60+m2-(h*60+m);if(x<0)x+=1440;minutes+=x}});
+ $("kHours").textContent=(minutes/60).toFixed(1).replace(".",",")+"h";
+ const statuses=["Pendente","Andamento","Concluída","Atrasada"];
+ $("statusChart").innerHTML=statuses.map(s=>`<div class="chartrow"><span style="width:100px">${s}</span><div class="bar"><span style="width:${activities.length?n(s)/activities.length*100:0}%"></span></div><b>${n(s)}</b></div>`).join("");
+ $("sectorChart").innerHTML=departments.map(d=>{let c=activities.filter(a=>a.department_id===d.id).length;return `<div class="chartrow"><span style="width:100px">${esc(d.name)}</span><div class="bar"><span style="width:${activities.length?c/activities.length*100:0}%"></span></div><b>${c}</b></div>`}).join("")||'<p class="muted">Cadastre setores para visualizar.</p>';
+}
+function renderRows(rows){
+ filtered=rows;$("activityRows").innerHTML=rows.map(a=>{let d=departments.find(x=>x.id===a.department_id);return `<tr><td>${esc(a.activity_date)}</td><td>${esc(a.title)}</td><td>${esc(d?.name||"—")}</td><td>${esc(a.responsible)}</td><td>${esc(a.leader||"—")}</td><td>${esc(a.start_time||"—")}</td><td>${esc(a.end_time||"—")}</td><td><span class="pill p-${a.status==="Andamento"?"Andamento":a.status}">${esc(a.status)}</span></td><td><button class="secondary" onclick="editActivity('${a.id}')">Editar</button></td></tr>`}).join("")||'<tr><td colspan="9" class="muted">Nenhuma atividade encontrada.</td></tr>';
+}
+function renderRegisters(){
+ $("deptList").innerHTML=departments.map(d=>`<div class="actions small" style="padding:7px 0;border-bottom:1px solid #eee">${esc(d.name)}<button class="danger right" onclick="removeDept('${d.id}')">Excluir</button></div>`).join("")||'<p class="muted small">Nenhum setor cadastrado.</p>';
+ $("employeeList").innerHTML=employees.map(e=>`<div class="actions small" style="padding:7px 0;border-bottom:1px solid #eee">${esc(e.name)} · ${esc(e.role)}<button class="danger right" onclick="removeEmployee('${e.id}')">Excluir</button></div>`).join("")||'<p class="muted small">Nenhum colaborador cadastrado.</p>';
+}
+async function addDept(){let name=$("deptName").value.trim();if(!name)return alert("Informe o setor.");let {error}=await db.from("departments").insert({organization_id:org.id,name});if(error)alert(error.message);else{$("deptName").value="";await loadAll()}}
+async function addEmployee(){let name=$("employeeName").value.trim(),role=$("employeeRole").value;if(!name)return alert("Informe o nome.");let {error}=await db.from("employees").insert({organization_id:org.id,name,role});if(error)alert(error.message);else{$("employeeName").value="";await loadAll()}}
+async function removeDept(id){if(!confirm("Excluir este setor? Atividades vinculadas não serão excluídas."))return;let {error}=await db.from("departments").delete().eq("id",id);if(error)alert(error.message);else await loadAll()}
+async function removeEmployee(id){if(!confirm("Excluir este cadastro?"))return;let {error}=await db.from("employees").delete().eq("id",id);if(error)alert(error.message);else await loadAll()}
+$("addDept").onclick=addDept;$("addEmployee").onclick=addEmployee;
+function openModal(a=null){
+ $("activityForm").reset();$("activityId").value=a?.id||"";$("modalTitle").textContent=a?"Editar atividade":"Nova atividade";$("deleteActivity").classList.toggle("hidden",!a);
+ $("aDate").value=a?.activity_date||new Date().toISOString().slice(0,10);$("aDept").value=a?.department_id||"";$("aTitle").value=a?.title||"";$("aStatus").value=a?.status||"Pendente";$("aPerson").value=a?.responsible||"";$("aLeader").value=a?.leader||"";$("aStart").value=a?.start_time||"";$("aEnd").value=a?.end_time||"";$("aNotes").value=a?.notes||"";show("modal")
+}
+window.editActivity=id=>openModal(activities.find(a=>a.id===id));
+$("newActivity").onclick=()=>openModal();$("closeModal").onclick=()=>hide("modal");
+$("activityForm").onsubmit=async ev=>{
+ ev.preventDefault();const start=$("aStart").value,end=$("aEnd").value;
+ if(start&&end&&end<start)return message("formMsg","O horário final deve ser igual ou posterior ao inicial. Para atividade que atravessa a meia-noite, registre em dois lançamentos.");
+ const id=$("activityId").value;
+ const payload={organization_id:org.id,activity_date:$("aDate").value,department_id:$("aDept").value,title:$("aTitle").value.trim(),status:$("aStatus").value,responsible:$("aPerson").value.trim(),leader:$("aLeader").value.trim()||null,start_time:start||null,end_time:end||null,notes:$("aNotes").value.trim()||null};
+ const q=id?db.from("activities").update(payload).eq("id",id):db.from("activities").insert(payload);const {error}=await q;
+ if(error)return message("formMsg",error.message);hide("modal");await loadAll();document.querySelector('[data-tab="activities"]').click();
+};
+$("deleteActivity").onclick=async()=>{let id=$("activityId").value;if(!id||!confirm("Excluir definitivamente esta atividade?"))return;let {error}=await db.from("activities").delete().eq("id",id);if(error)alert(error.message);else{hide("modal");await loadAll()}};
+function applyFilters(){
+ let rows=[...activities],s=$("fStart").value,e=$("fEnd").value,d=$("fDept").value,p=$("fPerson").value.toLowerCase(),st=$("fStatus").value;
+ rows=rows.filter(a=>(!s||a.activity_date>=s)&&(!e||a.activity_date<=e)&&(!d||a.department_id===d)&&(!p||a.responsible.toLowerCase().includes(p))&&(!st||a.status===st));renderRows(rows);
+}
+$("filterBtn").onclick=applyFilters;$("clearFilter").onclick=()=>{["fStart","fEnd","fPerson"].forEach(x=>$(x).value="");$("fDept").value="";$("fStatus").value="";renderRows(activities)};
+function exportCsv(){let rows=filtered;const head=["Data","Atividade","Setor","Responsável","Líder","Início","Fim","Status","Observações"];let lines=[head,...rows.map(a=>[a.activity_date,a.title,departments.find(d=>d.id===a.department_id)?.name||"",a.responsible,a.leader||"",a.start_time||"",a.end_time||"",a.status,a.notes||""])];let csv="\uFEFF"+lines.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\r\n");let url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));let link=document.createElement("a");link.href=url;link.download="relatorio_atividades.csv";link.click();URL.revokeObjectURL(url)}
+$("csvBtn").onclick=exportCsv;$("reportCsv").onclick=exportCsv;
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".tabpane").forEach(x=>x.classList.toggle("hidden",x.id!==b.dataset.tab));if(b.dataset.tab==="reports")$("reportSummary").innerHTML=`<p><b>${filtered.length}</b> registros no filtro atual · <b>${filtered.filter(x=>x.status==="Concluída").length}</b> concluídas · <b>${filtered.filter(x=>x.status==="Atrasada").length}</b> atrasadas.</p>`});
+init();
+</script></body></html>
